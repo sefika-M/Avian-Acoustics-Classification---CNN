@@ -1,0 +1,84 @@
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Conv2D, MaxPooling2D, Flatten, Dense
+from tensorflow.keras.utils import to_categorical
+from sklearn.metrics import accuracy_score
+
+# Load the dataset
+df = pd.read_csv('dataset.csv')
+
+# Separate features and labels
+X = df.iloc[:, :-1].values  # All columns except the last one
+y = df.iloc[:, -1].values   # Last column (bird class)
+
+# Encode the labels
+label_encoder = LabelEncoder()
+y_encoded = label_encoder.fit_transform(y)
+y_one_hot = to_categorical(y_encoded)  # One-hot encode the labels
+
+# Standardize features
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+# Reshape features for CNN (assuming image-like data)
+# You may need to adjust the shape depending on your data
+num_samples = X_scaled.shape[0]
+img_height = 64  # Adjust according to your data
+img_width = 64   # Adjust according to your data
+num_channels = 1  # Grayscale, use 3 for RGB if needed
+
+X_reshaped = X_scaled.reshape((num_samples, img_height, img_width, num_channels))
+
+# Split the data into training and testing sets
+X_train, X_test, y_train, y_test = train_test_split(X_reshaped, y_one_hot, test_size=0.2, random_state=42)
+
+# Build the CNN model
+model = Sequential([
+    Conv2D(32, (3, 3), activation='relu', input_shape=(img_height, img_width, num_channels)),
+    MaxPooling2D((2, 2)),
+    Conv2D(64, (3, 3), activation='relu'),
+    MaxPooling2D((2, 2)),
+    Conv2D(128, (3, 3), activation='relu'),
+    MaxPooling2D((2, 2)),
+    Flatten(),
+    Dense(128, activation='relu'),
+    Dense(y_one_hot.shape[1], activation='softmax')  # Output layer with one neuron per class
+])
+
+model.compile(optimizer='adam', loss='categorical_crossentropy', metrics=['accuracy'])
+
+# Train the model
+history = model.fit(X_train, y_train, epochs=10, batch_size=32, validation_split=0.2)
+
+# Evaluate the model
+y_pred_prob = model.predict(X_test)
+y_pred = np.argmax(y_pred_prob, axis=1)
+y_test_labels = np.argmax(y_test, axis=1)
+
+accuracy = accuracy_score(y_test_labels, y_pred)
+print(f'Classification Accuracy: {accuracy * 100:.2f}%')
+
+# Optionally, plot training history
+import matplotlib.pyplot as plt
+
+plt.figure(figsize=(12, 4))
+plt.subplot(1, 2, 1)
+plt.plot(history.history['accuracy'], label='Train Accuracy')
+plt.plot(history.history['val_accuracy'], label='Validation Accuracy')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.legend()
+plt.title('Accuracy over epochs')
+
+plt.subplot(1, 2, 2)
+plt.plot(history.history['loss'], label='Train Loss')
+plt.plot(history.history['val_loss'], label='Validation Loss')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.legend()
+plt.title('Loss over epochs')
+
+plt.show()
